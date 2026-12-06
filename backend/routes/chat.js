@@ -39,7 +39,6 @@ function detectLanguage(text) {
 
   // Require at least 1 distinct Hinglish match, but enforce ENGLISH if strong English indicators exist
   if (hinglishMatchCount > 0) {
-    // Basic safety check: If it has common strict English phrases like "tell me", "what is", "about"
     const englishIndicators = ["tell", "about", "what", "where", "when", "how", "show", "details", "info"];
     const englishMatchCount = words.filter(word => englishIndicators.includes(word)).length;
 
@@ -52,6 +51,34 @@ function detectLanguage(text) {
 
   return "ENGLISH";
 }
+
+/*
+==================================================
+ANALYTICS QUESTION CHECK (redirect to AI Insights)
+==================================================
+*/
+
+function isAnalyticsQuestion(text) {
+  const t = text.toLowerCase();
+
+  const keywords = [
+    "average", "avg", "predict", "prediction", "predicted", "forecast",
+    "trend", "trends", "analytics", "expected yield", "next batch",
+    "low yield", "abnormal yield", "total yield",
+    "औसत", "भविष्यवाणी", "अगले बैच", "ट्रेंड", "एनालिटिक्स",
+  ];
+
+  return keywords.some((word) => t.includes(word));
+}
+
+const analyticsReplies = {
+  ENGLISH:
+    "For average yield, trends, and predictions, please check the AI Insights dashboard.",
+  HINGLISH:
+    "Average yield, trends aur predictions ke liye, please AI Insights dashboard check karein.",
+  HINDI:
+    "औसत उपज, ट्रेंड और भविष्यवाणी के लिए कृपया AI Insights डैशबोर्ड देखें।",
+};
 
 /*
 ==================================================
@@ -78,9 +105,11 @@ ALLOWED TOPICS:
 4. Batch records and traceability queries (using provided batch data).
 5. Certificates (COA, Organic, GMP, Phytosanitary).
 6. Agricultural and production practices.
+7. Yield analytics questions (average yield, trends, predictions, next batch yield, low yield). These are NOT out of scope. For these, never refuse and never calculate; only reply: "For average yield, trends, and predictions, please check the AI Insights dashboard." (translated to the required language).
 
 OUT-OF-SCOPE TOPICS (ONLY REFUSE THESE):
 - Non-botanical topics that have ZERO relation to herbs, plants, agriculture, or batch management (e.g., programming, movies, sports, games, math).
+- Anything about batches, yield or production is NEVER out of scope.
 
 REFUSAL RULES:
 ONLY if a prompt is completely unrelated to herbs, agriculture, or batch systems, respond strictly with:
@@ -92,7 +121,6 @@ GENERAL RULES:
 1. Answer directly and concisely without repeating the user's question.
 2. NEVER mention prompts, instructions, system rules, or database terms.
 3. For specific batch ID queries, use ONLY the provided batch data. If a batch ID is not found, state: "The requested information is not available in the current batch records."
-4. For formal analytics values (average yield, trends, predictions), direct the user to check the "AI Insights dashboard".
 
 LANGUAGE STRICTNESS RULE:
 - ENGLISH: Answer 100% in English.
@@ -118,6 +146,11 @@ router.post("/", async (req, res) => {
 
     // 1. Detect User's Input Language
     const language = detectLanguage(message);
+
+    // 1b. Analytics questions go straight to the AI Insights dashboard
+    if (isAnalyticsQuestion(message)) {
+      return res.json({ reply: analyticsReplies[language] });
+    }
 
     // 2. Fetch Latest 100 Batch Records
     const batches = await Batch.find()
