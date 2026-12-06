@@ -8,6 +8,9 @@ const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
+// Model name can be changed from Render Environment (GROQ_MODEL)
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+
 /*
 ==================================================
 LANGUAGE DETECTION (FIXED FALSE HINGLISH MATCHES)
@@ -152,8 +155,10 @@ ${message}
 
     // 6. Request Completion from Groq API
     const completion = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
+      model: GROQ_MODEL,
       temperature: 0.3,
+      max_completion_tokens: 2000, // gpt-oss "thinks" first, so give room
+      reasoning_effort: "low",
       messages: [
         {
           role: "system",
